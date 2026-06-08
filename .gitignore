@@ -1,0 +1,47 @@
+# ========================
+#  Python
+# ========================
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg
+*.egg-info/
+dist/
+build/
+*.whl
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# ========================
+#  MLflow
+# ========================
+mlflow.db
+mlruns/
+mlartifacts/
+
+# ========================
+#  DVC
+# ========================
+*.dvc
+!/.dvc/.gitignore
+.dvc/tmp/
+
+# ========================
+#  IDE & OS
+# ========================
+.DS_Store
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.ipynb_checkpoints/
+
+# ========================
+#  Jupyter
+# ========================
+.ipynb_checkpoints/
