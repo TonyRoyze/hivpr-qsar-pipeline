@@ -2,6 +2,7 @@
 #  Python
 # ========================
 __pycache__/
+__marimo__/
 *.py[cod]
 *$py.class
 *.so
@@ -22,6 +23,7 @@ env/
 mlflow.db
 mlruns/
 mlartifacts/
+models/
 
 # ========================
 #  DVC
@@ -45,3 +47,43 @@ mlartifacts/
 #  Jupyter
 # ========================
 .ipynb_checkpoints/
+
+
+# ========================
+#  Output
+# ========================
+*.csv
+*.parquet
+*.xlsx
+*.xls
+*.json
+*.html
+*.png
+*.jpg
+*.jpeg
+*.gif
+*.svg
+*.pdf
+*.md
+*.txt
+*.log
+*.out
+*.err
+*.csv.gz
+*.parquet.gz
+*.xlsx.gz
+*.xls.gz
+*.json.gz
+*.html.gz
+*.png.gz
+*.jpg.gz
+*.jpeg.gz
+*.gif.gz
+*.svg.gz
+*.pdf.gz
+*.md.gz
+*.txt.gz
+*.log.gz
+*.out.gz
+*.err.gz
+*.joblib

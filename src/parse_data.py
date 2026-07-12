@@ -15,7 +15,6 @@ Run directly:
 """
 
 import re
-import math
 import argparse
 import pandas as pd
 from pathlib import Path
@@ -59,10 +58,7 @@ def load_actives(path: Path) -> pd.DataFrame:
             atype, val = _parse_activity(raw_assay)
             rows.append({"smiles": smiles, "compound_id": cid,
                          "assay_type": atype, "activity_nM": val, "label": 1})
-    df = pd.DataFrame(rows)
-    mask = df["activity_nM"].notna() & (df["activity_nM"] > 0)
-    df.loc[mask, "pIC50"] = 9 - df.loc[mask, "activity_nM"].apply(math.log10)
-    return df
+    return pd.DataFrame(rows)
 
 
 def load_decoys(path: Path) -> pd.DataFrame:
@@ -76,7 +72,7 @@ def load_decoys(path: Path) -> pd.DataFrame:
             rows.append({"smiles": parts[0],
                          "compound_id": parts[1] if len(parts) > 1 else None,
                          "assay_type": None, "activity_nM": None,
-                         "pIC50": None, "label": 0})
+                         "label": 0})
     return pd.DataFrame(rows)
 
 

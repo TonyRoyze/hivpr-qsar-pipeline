@@ -1,26 +1,25 @@
 """
 featurize_50.py
 ===============
-Step 2 — Extract 50 distinct molecular features from SMILES.
+Step 3 — Extract molecular descriptor features from SMILES.
 
 Reads:
-  data/processed/parsed.csv
+  data/processed/parsed_train.csv
 
 Writes:
-  data/processed/features_50.csv
+  data/processed/features_50_train.csv
 
-Feature groups (50 total)
+Feature groups (45 total)
 --------------------------
-  Physicochemical (9)  : MW, ExactMW, logP, TPSA, HBD, HBA,
+  Physicochemical (8)  : MW, logP, TPSA, HBD, HBA,
                          RotBonds, MolRefractivity, FractionCSP3
   Size & Shape    (5)  : NumHeavyAtoms, NumRings, NumAromaticRings,
                          NumAliphRings, RingFusion
-  Electronic      (6)  : MaxPartialCharge, MinPartialCharge,
-                         MaxAbsPartCharge, EStateMax, EStateMin,
-                         NumRadicalElec
+  Electronic      (3)  : MaxPartialCharge, MinPartialCharge,
+                         MaxAbsPartCharge
   Topological     (9)  : BalabanJ, BertzCT, Chi0v, Chi1v, Chi2v,
                          Kappa1, Kappa2, Kappa3, HallKierAlpha
-  Surface Area    (6)  : LabuteASA, PEOE_VSA_pos, PEOE_VSA_neg,
+  Surface Area    (5)  : LabuteASA, PEOE_VSA_pos,
                          SMR_VSA1, SlogP_VSA1, EState_VSA1
   Drug-likeness   (5)  : QED, LipinskiHBD, LipinskiHBA,
                          NumStereoCenters, NumSatRings
@@ -30,7 +29,7 @@ Feature groups (50 total)
 
 Run directly:
   python src/featurize_50.py
-  python src/featurize_50.py --in data/processed/parsed.csv --out data/processed/features_50.csv
+  python src/featurize_50.py --in data/processed/parsed_test.csv --out data/processed/features_50_test.csv
 """
 
 import warnings
@@ -44,17 +43,16 @@ from rdkit.Chem import (
     Descriptors, Fragments, QED,
     rdMolDescriptors,
 )
-from rdkit.Chem.EState import EState
 
 # ── project root ──────────────────────────────────────────────────────────────
 ROOT     = Path(__file__).resolve().parent.parent
 DATA_PRO = ROOT / "data" / "processed"
 
-IN_PATH  = DATA_PRO / "parsed.csv"
-OUT_PATH = DATA_PRO / "features_50.csv"
+IN_PATH  = DATA_PRO / "parsed_train.csv"
+OUT_PATH = DATA_PRO / "features_50_train.csv"
 
 # ── identity columns kept alongside features ──────────────────────────────────
-ID_COLS = ["smiles", "compound_id", "label", "split", "pIC50"]
+ID_COLS = ["smiles", "compound_id", "label", "split", "dataset_split"]
 
 
 # ── safe descriptor wrapper ───────────────────────────────────────────────────
@@ -68,14 +66,13 @@ def _s(fn, mol, default=float("nan")):
 
 # ── per-molecule feature computation ─────────────────────────────────────────
 def compute_features(mol) -> dict:
-    """Return dict of 50 features for one RDKit Mol; NaN-filled if mol is None."""
+    """Return dict of molecular descriptors for one RDKit Mol; NaN-filled if mol is None."""
     nan = float("nan")
     if mol is None:
         return {k: nan for k in FEATURE_NAMES}
 
     # Physicochemical
     mw        = _s(Descriptors.MolWt,                      mol)
-    exact_mw  = _s(Descriptors.ExactMolWt,                 mol)
     logp      = _s(Descriptors.MolLogP,                    mol)
     tpsa      = _s(rdMolDescriptors.CalcTPSA,              mol)
     hbd       = _s(rdMolDescriptors.CalcNumHBD,            mol)
@@ -103,12 +100,6 @@ def compute_features(mol) -> dict:
     max_pc    = _s(Descriptors.MaxPartialCharge,           mol)
     min_pc    = _s(Descriptors.MinPartialCharge,           mol)
     abs_pc    = _s(Descriptors.MaxAbsPartialCharge,        mol)
-    try:
-        ev = EState.EStateIndices(mol)
-        es_max, es_min = (float(max(ev)), float(min(ev))) if ev else (nan, nan)
-    except Exception:
-        es_max = es_min = nan
-    n_rad     = _s(Descriptors.NumRadicalElectrons,        mol)
 
     # Topological
     balaban   = _s(Descriptors.BalabanJ,     mol)
@@ -125,10 +116,9 @@ def compute_features(mol) -> dict:
     labute    = _s(Descriptors.LabuteASA,    mol)
     try:
         vsa   = rdMolDescriptors.PEOE_VSA_(mol)
-        peoe_pos = float(sum(v for v in vsa if v > 0))
-        peoe_neg = float(sum(v for v in vsa if v < 0))
+        peoe_pos = float(sum(vsa[7:]))
     except Exception:
-        peoe_pos = peoe_neg = nan
+        peoe_pos = nan
     smr_vsa1  = _s(Descriptors.SMR_VSA1,    mol)
     slogp_vsa1= _s(Descriptors.SlogP_VSA1,  mol)
     es_vsa1   = _s(Descriptors.EState_VSA1, mol)
@@ -153,8 +143,8 @@ def compute_features(mol) -> dict:
     fr_sulf   = _s(Fragments.fr_sulfonamd,   mol)
 
     return {
-        "MW"              : mw,       "ExactMW"         : exact_mw,
-        "logP"            : logp,     "TPSA"            : tpsa,
+        "MW"              : mw,       "logP"            : logp,
+        "TPSA"            : tpsa,
         "HBD"             : hbd,      "HBA"             : hba,
         "RotBonds"        : rot,      "MolRefractivity" : mr,
         "FractionCSP3"    : csp3,
@@ -162,16 +152,15 @@ def compute_features(mol) -> dict:
         "NumAromaticRings": n_arom,   "NumAliphRings"   : n_aliph,
         "RingFusion"      : fused,
         "MaxPartialCharge": max_pc,   "MinPartialCharge": min_pc,
-        "MaxAbsPartCharge": abs_pc,   "EStateMax"       : es_max,
-        "EStateMin"       : es_min,   "NumRadicalElec"  : n_rad,
+        "MaxAbsPartCharge": abs_pc,
         "BalabanJ"        : balaban,  "BertzCT"         : bertz,
         "Chi0v"           : chi0v,    "Chi1v"           : chi1v,
         "Chi2v"           : chi2v,    "Kappa1"          : kappa1,
         "Kappa2"          : kappa2,   "Kappa3"          : kappa3,
         "HallKierAlpha"   : hka,
         "LabuteASA"       : labute,   "PEOE_VSA_pos"    : peoe_pos,
-        "PEOE_VSA_neg"    : peoe_neg, "SMR_VSA1"        : smr_vsa1,
-        "SlogP_VSA1"      : slogp_vsa1,"EState_VSA1"   : es_vsa1,
+        "SMR_VSA1"        : smr_vsa1, "SlogP_VSA1"      : slogp_vsa1,
+        "EState_VSA1"     : es_vsa1,
         "QED"             : qed_val,  "LipinskiHBD"     : lip_hbd,
         "LipinskiHBA"     : lip_hba,  "NumStereoCenters": n_stereo,
         "NumSatRings"     : n_sat,
@@ -219,8 +208,8 @@ def run(in_path=IN_PATH, out_path=OUT_PATH):
 
 
 if __name__ == "__main__":
-    p = argparse.ArgumentParser(description="Extract 50 molecular features")
-    p.add_argument("--in",  dest="inp", default=str(IN_PATH),  help="input parsed.csv")
-    p.add_argument("--out", dest="out", default=str(OUT_PATH), help="output features_50.csv")
+    p = argparse.ArgumentParser(description="Extract molecular descriptor features")
+    p.add_argument("--in",  dest="inp", default=str(IN_PATH),  help="input parsed CSV")
+    p.add_argument("--out", dest="out", default=str(OUT_PATH), help="output feature CSV")
     args = p.parse_args()
     run(Path(args.inp), Path(args.out))
